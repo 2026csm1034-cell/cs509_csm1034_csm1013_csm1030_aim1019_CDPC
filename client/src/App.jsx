@@ -14,6 +14,8 @@ import AdminDashboard from './pages/admin/AdminDashboard.jsx';
 import ASectionDashboard from './pages/asection/ASectionDashboard.jsx';
 import ClaimForm from './pages/ClaimForm.jsx';
 import ClaimDetail from './pages/ClaimDetail.jsx';
+import TravelForm from './pages/travel/TravelForm.jsx';
+import TravelDetail from './pages/travel/TravelDetail.jsx';
 import { MyClaims, AllClaims } from './pages/ClaimLists.jsx';
 import Ledger from './pages/Ledger.jsx';
 import Accounts from './pages/Accounts.jsx';
@@ -63,6 +65,9 @@ export default function App() {
           <Route path="claims/new" element={<ClaimForm />} />
           <Route path="claims/:id/edit" element={<ClaimForm />} />
           <Route path="claims/:id" element={<ClaimDetail />} />
+          <Route path="travel-forms/new" element={<TravelForm />} />
+          <Route path="travel-forms/:id/edit" element={<TravelForm />} />
+          <Route path="travel-forms/:id" element={<TravelDetail />} />
           <Route path="all-claims" element={<AllClaims />} />
           <Route path="ledger" element={<Ledger />} />
           <Route path="ledger/:id" element={<Ledger />} />

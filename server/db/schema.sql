@@ -85,6 +85,131 @@ CREATE TABLE IF NOT EXISTS claims (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Idempotent schema migrations for workflow refinement:
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS requested_amount NUMERIC(12,2);
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS recommended_amount NUMERIC(12,2);
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS sanctioned_amount NUMERIC(12,2);
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS paid_amount NUMERIC(12,2);
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS sanction_remarks TEXT;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS sanctioned_at TIMESTAMPTZ;
+ALTER TABLE claims ADD COLUMN IF NOT EXISTS sanctioned_by INT REFERENCES users(id);
+UPDATE claims SET requested_amount = COALESCE(requested_amount, total, 0) WHERE requested_amount IS NULL;
+UPDATE claims SET sanctioned_amount = COALESCE(sanctioned_amount, amount_passed, total) WHERE sanctioned_amount IS NULL;
+UPDATE claims SET paid_amount = CASE WHEN status = 'PAID' THEN COALESCE(paid_amount, amount_passed, total) ELSE NULL END WHERE paid_amount IS NULL AND status = 'PAID';
+ALTER TABLE claims DROP CONSTRAINT IF EXISTS claims_status_check;
+ALTER TABLE claims ADD CONSTRAINT claims_status_check CHECK (status IN ('DRAFT','IN_REVIEW','PENDING_AR','RETURNED','REJECTED','AR_REJECTED','APPROVED','AR_APPROVED','PAID'));
+
+CREATE TABLE IF NOT EXISTS digital_signatures (
+  id SERIAL PRIMARY KEY,
+  claim_id INT REFERENCES claims(id) ON DELETE CASCADE,
+  travel_form_id INT,
+  approval_id INT REFERENCES approvals(id),
+  signer_user_id INT REFERENCES users(id),
+  signer_name TEXT NOT NULL,
+  signer_role TEXT NOT NULL,
+  signing_time TIMESTAMPTZ NOT NULL DEFAULT now(),
+  document_version INT NOT NULL DEFAULT 1,
+  certificate_subject TEXT,
+  certificate_issuer TEXT,
+  certificate_serial TEXT,
+  certificate_fingerprint TEXT,
+  signature_algorithm TEXT DEFAULT 'sha256WithRSAEncryption',
+  verification_status TEXT DEFAULT 'VALID',
+  signature_bytes BYTEA,
+  signed_pdf_sha256 TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE SEQUENCE IF NOT EXISTS travel_seq START 1;
+
+CREATE TABLE IF NOT EXISTS travel_forms (
+  id SERIAL PRIMARY KEY,
+  form_no TEXT UNIQUE,
+  user_id INT NOT NULL REFERENCES users(id),
+  account_id INT NOT NULL REFERENCES cpda_accounts(id),
+  fy INT NOT NULL,
+  block_label TEXT,
+  event_name TEXT NOT NULL,
+  event_type TEXT CHECK (event_type IN ('National','International')),
+  event_start DATE,
+  event_end DATE,
+  venue TEXT,
+  country TEXT,
+  purpose_type TEXT,
+  purpose_other TEXT,
+  leave_from DATE,
+  leave_to DATE,
+  leave_days INT,
+  prefix_from DATE,
+  prefix_to DATE,
+  prefix_days INT,
+  suffix_from DATE,
+  suffix_to DATE,
+  suffix_days INT,
+  semester_working_days INT,
+  teaching_arrangements TEXT,
+  leave_type TEXT,
+  detailed_schedule TEXT,
+  est_registration NUMERIC(12,2) DEFAULT 0,
+  est_registration_details TEXT,
+  est_airfare NUMERIC(12,2) DEFAULT 0,
+  est_airfare_details TEXT,
+  est_hotel NUMERIC(12,2) DEFAULT 0,
+  est_hotel_details TEXT,
+  est_daily_allowance NUMERIC(12,2) DEFAULT 0,
+  est_daily_allowance_details TEXT,
+  est_misc NUMERIC(12,2) DEFAULT 0,
+  est_misc_details TEXT,
+  total_estimated_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  advance_amount_required NUMERIC(12,2) DEFAULT 0,
+  advance_entitled_amount NUMERIC(12,2) DEFAULT 0,
+  prior_conferences TEXT,
+  cert_not_superannuating BOOLEAN DEFAULT false,
+  cert_true_info BOOLEAN DEFAULT true,
+  status TEXT NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PENDING_HOD','PENDING_AR','AR_APPROVED','APPROVED','REJECTED','RETURNED')),
+  current_step INT DEFAULT 0,
+  hod_recommended_amount NUMERIC(12,2),
+  hod_remarks TEXT,
+  sanctioned_amount NUMERIC(12,2),
+  sanction_remarks TEXT,
+  sanctioned_by INT REFERENCES users(id),
+  sanctioned_at TIMESTAMPTZ,
+  submitted_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS travel_form_attachments (
+  id SERIAL PRIMARY KEY,
+  travel_form_id INT NOT NULL REFERENCES travel_forms(id) ON DELETE CASCADE,
+  file_name TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INT NOT NULL,
+  sha256 TEXT NOT NULL,
+  content BYTEA NOT NULL,
+  uploaded_by INT REFERENCES users(id),
+  uploaded_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS travel_form_approvals (
+  id SERIAL PRIMARY KEY,
+  travel_form_id INT NOT NULL REFERENCES travel_forms(id) ON DELETE CASCADE,
+  step_key TEXT NOT NULL,
+  step_label TEXT NOT NULL,
+  actor_id INT REFERENCES users(id),
+  actor_name TEXT,
+  actor_role TEXT,
+  decision TEXT NOT NULL,
+  comment TEXT,
+  amount_recommended NUMERIC(12,2),
+  amount_sanctioned NUMERIC(12,2),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS idx_travel_user ON travel_forms(user_id);
+CREATE INDEX IF NOT EXISTS idx_travel_status ON travel_forms(status);
+
+
 CREATE TABLE IF NOT EXISTS claim_items (
   id SERIAL PRIMARY KEY,
   claim_id INT NOT NULL REFERENCES claims(id) ON DELETE CASCADE,

@@ -17,6 +17,8 @@ app.use('/api/claims', claimsRouter);
 app.use('/api/attachments', attRouter);
 app.use('/api/accounts', require('./routes/accounts'));
 app.use('/api/admin', require('./routes/admin'));
+app.use('/api/signatures', require('./routes/signatures'));
+app.use('/api/travel-forms', require('./routes/travel'));
 app.get('/api/health', (req, res) => res.json({ ok: true }));
 app.use('/api/report', require('./routes/report'));
 app.use('/api', require('./routes/misc'));

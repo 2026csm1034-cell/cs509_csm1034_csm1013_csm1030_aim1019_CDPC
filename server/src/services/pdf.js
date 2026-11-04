@@ -69,11 +69,8 @@ function groupItems(kind, items) {
   return rows;
 }
 
-/** Streams the filled-in form to `res`. */
-function claimPdf(res, d, { filename } = {}) {
+function buildClaimPdfDoc(doc, d) {
   const { claim, faculty, items, approvals, summary, block_label } = d;
-  const doc = new PDFDocument({ size: 'A4', margins: { top: 28, bottom: 20, left: 36, right: 36 }, info: { Title: `CPDA reimbursement form ${claim.claim_no || ''}` } });
-  doc.pipe(res);
   const L = 36, W = 523, R = L + W, BOTTOM = 815;
 
   let deva = false;
@@ -255,4 +252,31 @@ function claimPdf(res, d, { filename } = {}) {
   doc.end();
 }
 
-module.exports = { claimPdf, inWords, money };
+/** Streams the filled-in form to `res`. */
+function claimPdf(res, d, { filename } = {}) {
+  const doc = new PDFDocument({ size: 'A4', margins: { top: 28, bottom: 20, left: 36, right: 36 }, info: { Title: `CPDA reimbursement form ${d.claim.claim_no || ''}` } });
+  if (res && typeof res.pipe === 'function') {
+    doc.pipe(res);
+  } else if (res && typeof res.on === 'function') {
+    doc.pipe(res);
+  }
+  buildClaimPdfDoc(doc, d);
+}
+
+/** Returns the generated PDF as a Buffer */
+function renderClaimPdf(d) {
+  return new Promise((resolve, reject) => {
+    try {
+      const doc = new PDFDocument({ size: 'A4', margins: { top: 28, bottom: 20, left: 36, right: 36 }, info: { Title: `CPDA reimbursement form ${d.claim.claim_no || ''}` } });
+      const chunks = [];
+      doc.on('data', (c) => chunks.push(c));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
+      buildClaimPdfDoc(doc, d);
+    } catch (err) {
+      reject(err);
+    }
+  });
+}
+
+module.exports = { claimPdf, renderClaimPdf, inWords, money };

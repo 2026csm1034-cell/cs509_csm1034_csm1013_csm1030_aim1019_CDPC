@@ -5,8 +5,8 @@ import { api } from '../api.js';
 import { fmtDT } from '../ui.jsx';
 
 const NAV = {
-  FACULTY: [['/', 'Dashboard'], ['/claims/new', 'New claim'], ['/claims', 'My claims'], ['/ledger', 'My ledger']],
-  HOD: [['/', 'Dashboard'], ['/claims/new', 'New claim'], ['/claims', 'My claims'], ['/ledger', 'My ledger'], ['/accounts', 'Department accounts'], ['/all-claims', 'Department claims'], ['/analytics', 'Analytics']],
+  FACULTY: [['/', 'Dashboard'], ['/claims/new', 'New claim'], ['/travel-forms/new', 'Travel Form (PDA)'], ['/claims', 'My claims & travel'], ['/ledger', 'My ledger']],
+  HOD: [['/', 'Dashboard'], ['/claims/new', 'New claim'], ['/travel-forms/new', 'Travel Form (PDA)'], ['/claims', 'My claims & travel'], ['/ledger', 'My ledger'], ['/accounts', 'Department accounts'], ['/all-claims', 'Department claims'], ['/analytics', 'Analytics']],
   ACCOUNTS_AR: [['/', 'Dashboard'], ['/admin', 'Administration'], ['/all-claims', 'All claims'], ['/accounts', 'Faculty accounts'], ['/prorata', 'Pro-rata calculator'], ['/analytics', 'Analytics']],
   ACCOUNTS_JUNIOR: [['/', 'My assigned claims'], ['/all-claims', 'All assigned'], ['/accounts', 'Faculty accounts']],
   REGISTRAR: [['/', 'Dashboard'], ['/all-claims', 'All claims'], ['/accounts', 'Faculty accounts'], ['/analytics', 'Analytics']],

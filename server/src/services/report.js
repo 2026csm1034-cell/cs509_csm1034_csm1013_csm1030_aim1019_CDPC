@@ -2,10 +2,10 @@
 const ExcelJS = require('exceljs');
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-const GONE = ['APPROVED', 'PAID'];               // money that went to the faculty / department
+const GONE = ['APPROVED', 'AR_APPROVED', 'PAID'];               // money that went to the faculty / department
 const num = (v) => Number(v || 0);
 const fyLabel = (fy) => `${fy}-${String((fy + 1) % 100).padStart(2, '0')}`;
-const passedOf = (r) => num(r.amount_passed || r.total);
+const passedOf = (r) => num(r.sanctioned_amount || r.amount_passed || r.total);
 
 function blank() { return { claims: 0, approved_claims: 0, amount: 0, in_process: 0, contingency: 0, conference: 0, rejected_returned: 0 }; }
 function add(t, r) {
@@ -13,8 +13,11 @@ function add(t, r) {
   if (GONE.includes(r.status)) {
     t.approved_claims += 1; const a = passedOf(r); t.amount += a;
     if (r.kind === 'CONFERENCE') t.conference += a; else t.contingency += a;
-  } else if (r.status === 'IN_REVIEW') t.in_process += num(r.total);
-  else t.rejected_returned += 1;
+  } else if (['IN_REVIEW', 'PENDING_AR'].includes(r.status)) {
+    t.in_process += num(r.requested_amount || r.total);
+  } else {
+    t.rejected_returned += 1;
+  }
   return t;
 }
 
@@ -114,10 +117,32 @@ function workbook({ filters, agg, rows, items }) {
   sheet(wb, 'All claims', [
     { h: 'Claim no', k: 'claim_no', w: 20 }, { h: 'Dept', k: 'dept_code', w: 8 }, { h: 'Faculty', k: 'name', w: 26 }, { h: 'Emp code', k: 'emp_code', w: 11 },
     { h: 'Type', k: 'type', w: 16 }, { h: 'Title', k: 'title', w: 32 }, { h: 'Status', k: 'status', w: 12 }, { h: 'Claimed (Rs)', k: 'total', w: 14, money: true },
-    { h: 'Passed (Rs)', k: 'passed', w: 14, money: true }, { h: 'Submitted', k: 'submitted_at', w: 14, date: true }, { h: 'Paid', k: 'paid_at', w: 14, date: true },
+    { h: 'Contingency (Rs)', k: 'contingency', w: 16, money: true }, { h: 'Conference (Rs)', k: 'conference', w: 16, money: true },
+    { h: 'Sanctioned (Rs)', k: 'passed', w: 14, money: true }, { h: 'Submitted', k: 'submitted_at', w: 14, date: true }, { h: 'Paid', k: 'paid_at', w: 14, date: true },
     { h: 'Financial year', k: 'fy_label', w: 11 }, { h: 'Year', k: 'year', w: 7 }, { h: 'Month', k: 'month_name', w: 8 }, { h: 'ISO week', k: 'week_label', w: 10 }, { h: 'Block', k: 'block_label', w: 10 },
-  ], rows.map((r) => ({ ...r, type: r.kind === 'CONFERENCE' ? 'Conference / TA' : 'Contingency', passed: GONE.includes(r.status) ? passedOf(r) : null,
-    fy_label: fyLabel(r.fy), month_name: MONTHS[r.month - 1] })));
+  ], rows.map((r) => {
+    const isAppr = GONE.includes(r.status);
+    const passed = isAppr ? passedOf(r) : null;
+    const isConf = r.kind === 'CONFERENCE';
+    return {
+      ...r,
+      total: num(r.requested_amount || r.total),
+      type: isConf ? 'Conference / TA' : 'Contingency',
+      contingency: !isConf ? passed : 0,
+      conference: isConf ? passed : 0,
+      passed,
+      fy_label: fyLabel(r.fy),
+      month_name: MONTHS[r.month - 1],
+    };
+  }), {
+    totalRow: {
+      claim_no: 'TOTAL',
+      total: rows.reduce((s, r) => s + num(r.requested_amount || r.total), 0),
+      contingency: agg.totals.contingency,
+      conference: agg.totals.conference,
+      passed: agg.totals.amount,
+    },
+  });
 
   const byId = new Map(rows.map((r) => [r.id, r]));
   sheet(wb, 'Expense lines', [

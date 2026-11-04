@@ -6,7 +6,13 @@ const { aggregate, workbook } = require('../services/report');
 router.use(auth, requireRole('HOD', 'ACCOUNTS_AR', 'ACCOUNTS_JUNIOR', 'REGISTRAR', 'DEAN_FAA', 'DIRECTOR', 'ADMIN', 'A_SECTION'));
 
 const STATUS_SETS = {
-  ALL: null, MONEY: ['APPROVED', 'PAID'], IN_REVIEW: ['IN_REVIEW'], APPROVED: ['APPROVED'], PAID: ['PAID'], REJECTED: ['REJECTED'], RETURNED: ['RETURNED'],
+  ALL: null,
+  MONEY: ['APPROVED', 'AR_APPROVED', 'PAID'],
+  IN_REVIEW: ['IN_REVIEW', 'PENDING_AR'],
+  APPROVED: ['APPROVED', 'AR_APPROVED'],
+  PAID: ['PAID'],
+  REJECTED: ['REJECTED', 'AR_REJECTED'],
+  RETURNED: ['RETURNED'],
 };
 const STATUS_LABEL = { ALL: 'All submitted', MONEY: 'Approved + paid', IN_REVIEW: 'In review', APPROVED: 'Approved (unpaid)', PAID: 'Paid', REJECTED: 'Rejected', RETURNED: 'Returned' };
 const int = (v, lo, hi) => { if (v === undefined || v === null || v === '') return null; const n = Number(v); if (!Number.isInteger(n) || n < lo || n > hi) throw new HttpError(400, 'Invalid filter value'); return n; };
@@ -28,7 +34,7 @@ async function load(user, q) {
   if (f.week) push(`EXTRACT(WEEK FROM ${T})::int = $?`, f.week);
   if (STATUS_SETS[f.status]) push('c.status = ANY($?::text[])', STATUS_SETS[f.status]);
   const { rows } = await pool.query(
-    `SELECT c.id, c.claim_no, c.kind, c.title, c.status, c.total, c.amount_passed, c.submitted_at, c.paid_at,
+    `SELECT c.id, c.claim_no, c.kind, c.title, c.status, c.total, c.requested_amount, c.recommended_amount, c.sanctioned_amount, c.paid_amount, c.amount_passed, c.sanction_remarks, c.submitted_at, c.paid_at,
         us.id AS user_id, us.name, us.emp_code, d.code AS dept_code, d.name AS dept_name, b.label AS block_label,
         EXTRACT(YEAR FROM (${T} - INTERVAL '3 months'))::int AS fy,
         EXTRACT(YEAR FROM ${T})::int AS year, EXTRACT(MONTH FROM ${T})::int AS month,
